@@ -1,66 +1,60 @@
-## Foundry
+# EtherShield
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+> **Status: in development.** Five vulnerability classes are done; more are planned.
 
-Foundry consists of:
+Hands-on smart-contract security lab in Solidity. Each vulnerability gets three things: a deliberately vulnerable contract, a Foundry test that exploits it, and a fixed contract with tests proving the exploit no longer works.
 
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
+The contracts in `src/vulnerable/` are **for learning only**. Never deploy them.
 
-## Documentation
+## Vulnerabilities covered
 
-https://book.getfoundry.sh/
+| # | Vulnerability | Vulnerable contract | Exploit | Fix |
+|---|---|---|---|---|
+| 1 | Reentrancy | `VulnerableVault` | `ReentrancyAttacker` drains the vault by re-entering `withdraw()` | `FixedVault`: checks-effects-interactions + OpenZeppelin `ReentrancyGuard` |
+| 2 | `tx.origin` authentication | `VulnerableWallet` | `PhishingAttacker` tricks the owner into calling a "reward" that empties the wallet | `FixedWallet`: authenticate with `msg.sender` |
+| 3 | Missing access control | `VulnerableFeeVault` | Anyone redirects the fees or sets a fee above 100% that freezes funds | `FixedFeeVault` (owner + fee cap) and `RoleFeeVault` (OpenZeppelin `AccessControl` with separate roles) |
+| 4 | Signature replay | `VulnerableSigVault` | A signed voucher is replayed until the signer is drained, and across vaults | `FixedSigVault`: OpenZeppelin `ECDSA`, per-user nonce, contract address and chain ID in the signed message |
+| 5 | Front-running | `VulnerablePuzzle` | The answer is copied from the mempool and submitted first | `FixedPuzzle`: commit-reveal bound to the solver's address |
 
-## Usage
+## Project layout
 
-### Build
-
-```shell
-$ forge build
+```
+src/vulnerable/   deliberately broken contracts
+src/attackers/    attacker contracts used by the exploits
+src/fixed/        corrected contracts
+test/<topic>/     exploit tests (test_Exploit_*) and regression tests for each fix
+audit/            forge lint output
 ```
 
-### Test
+## Running the tests
 
-```shell
-$ forge test
+Requires [Foundry](https://book.getfoundry.sh/getting-started/installation).
+
+```sh
+git clone --recurse-submodules https://github.com/hediipor/EtherShield.git
+cd EtherShield
+forge build
+forge test -vvv
 ```
 
-### Format
+Run one topic:
 
-```shell
-$ forge fmt
+```sh
+forge test --match-path "test/reentrancy/*" -vvv
 ```
 
-### Gas Snapshots
+48 tests cover every exploit and every fix. GitHub Actions runs `forge fmt --check`, `forge build` and `forge test` on each push.
 
-```shell
-$ forge snapshot
-```
+## Roadmap
 
-### Anvil
+- More vulnerability classes (for example oracle manipulation, delegatecall and unchecked external calls)
+- Static analysis with Slither alongside `forge lint`
+- A short write-up per vulnerability
 
-```shell
-$ anvil
-```
+## Tech
 
-### Deploy
+Solidity 0.8.24, Foundry (Forge), OpenZeppelin Contracts, GitHub Actions.
 
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
+## License
 
-### Cast
-
-```shell
-$ cast <subcommand>
-```
-
-### Help
-
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
-```
+MIT (see the SPDX headers in the contracts).
